@@ -1,0 +1,836 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CTF Admin — Панель управления</title>
+  <link rel="stylesheet" href="./dashboard.css">
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Inter:wght@400;500;600;700&display=swap');
+    
+    * { box-sizing: border-box; }
+    
+    body {
+      margin: 0;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: #0a0a12;
+      color: #e8e6f0;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    
+    :root {
+      --bg-dark: #0a0a12;
+      --bg-card: rgba(20, 20, 35, 0.9);
+      --primary: #a855f7;
+      --secondary: #22d3ee;
+      --accent: #f472b6;
+      --success: #34d399;
+      --warning: #fbbf24;
+      --danger: #f87171;
+      --gold: #fbbf24;
+      --text: #e8e6f0;
+      --text-muted: #9ca3af;
+      --border: rgba(255, 255, 255, 0.08);
+    }
+    
+    /* Animated background */
+    .bg-animated {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: -1;
+      background: 
+        radial-gradient(ellipse at 20% 20%, rgba(168, 85, 247, 0.15) 0%, transparent 50%),
+        radial-gradient(ellipse at 80% 80%, rgba(34, 211, 238, 0.1) 0%, transparent 50%),
+        radial-gradient(ellipse at 50% 50%, rgba(244, 114, 182, 0.08) 0%, transparent 60%);
+      animation: bgPulse 8s ease-in-out infinite;
+    }
+    
+    @keyframes bgPulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.7; }
+    }
+    
+    /* Floating particles */
+    .particles {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: -1;
+      pointer-events: none;
+      overflow: hidden;
+    }
+    
+    .particle {
+      position: absolute;
+      width: 4px;
+      height: 4px;
+      background: var(--primary);
+      border-radius: 50%;
+      opacity: 0.3;
+      animation: float 15s infinite ease-in-out;
+    }
+    
+    @keyframes float {
+      0%, 100% { transform: translateY(100vh) rotate(0deg); opacity: 0; }
+      10% { opacity: 0.3; }
+      90% { opacity: 0.3; }
+      100% { transform: translateY(-100px) rotate(720deg); opacity: 0; }
+    }
+    
+    /* Header */
+    header {
+      padding: 1rem 2rem;
+      background: linear-gradient(180deg, rgba(20, 20, 35, 0.95) 0%, rgba(10, 10, 18, 0.8) 100%);
+      backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+    
+    .logo-icon {
+      width: 40px;
+      height: 40px;
+      background: linear-gradient(135deg, var(--primary), var(--secondary));
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.25rem;
+      animation: iconPulse 2s ease-in-out infinite;
+    }
+    
+    @keyframes iconPulse {
+      0%, 100% { box-shadow: 0 0 20px rgba(168, 85, 247, 0.4); }
+      50% { box-shadow: 0 0 30px rgba(168, 85, 247, 0.6); }
+    }
+    
+    .logo h1 {
+      margin: 0;
+      font-size: 1.3rem;
+      font-weight: 600;
+      background: linear-gradient(135deg, var(--primary), var(--secondary));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    
+    .logo span {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      display: block;
+    }
+    
+    /* XP Bar */
+    .xp-container {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+    
+    .xp-badge {
+      background: linear-gradient(135deg, #1a1a2e, #16162a);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 0.5rem 1rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    
+    .xp-icon {
+      font-size: 1.25rem;
+    }
+    
+    .xp-info {
+      display: flex;
+      flex-direction: column;
+    }
+    
+    .xp-label {
+      font-size: 0.65rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+    
+    .xp-level {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--gold);
+    }
+    
+    /* Main layout */
+    .container {
+      display: grid;
+      gap: 1.5rem;
+      padding: 1.5rem 2rem;
+      grid-template-columns: 280px 1fr;
+      max-width: 1600px;
+      margin: 0 auto;
+    }
+    
+    @media (max-width: 1024px) {
+      .container { grid-template-columns: 1fr; }
+    }
+    
+    /* Sidebar */
+    .sidebar {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 1.25rem;
+      height: fit-content;
+      position: sticky;
+      top: 100px;
+    }
+    
+    .sidebar-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1.25rem;
+      padding-bottom: 1rem;
+      border-bottom: 1px solid var(--border);
+    }
+    
+    .sidebar-title {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+    
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 0.875rem 1rem;
+      border-radius: 10px;
+      color: var(--text);
+      text-decoration: none;
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      cursor: pointer;
+      margin-bottom: 0.25rem;
+    }
+    
+    .nav-item:hover {
+      background: linear-gradient(135deg, rgba(168, 85, 247, 0.15), rgba(34, 211, 238, 0.1));
+      transform: translateX(4px);
+    }
+    
+    .nav-item.active {
+      background: linear-gradient(135deg, rgba(168, 85, 247, 0.2), rgba(34, 211, 238, 0.15));
+      border: 1px solid rgba(168, 85, 247, 0.3);
+    }
+    
+    .nav-icon {
+      font-size: 1.1rem;
+      width: 24px;
+      text-align: center;
+    }
+    
+    .nav-text {
+      font-size: 0.9rem;
+      font-weight: 500;
+    }
+    
+    .nav-badge {
+      margin-left: auto;
+      background: var(--primary);
+      color: white;
+      font-size: 0.7rem;
+      padding: 0.15rem 0.5rem;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+    
+    /* Achievements section in sidebar */
+    .achievements {
+      margin-top: 1.5rem;
+      padding-top: 1.25rem;
+      border-top: 1px solid var(--border);
+    }
+    
+    .achievements-title {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 1rem;
+    }
+    
+    .achievement {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 0.5rem;
+      border-radius: 8px;
+      margin-bottom: 0.5rem;
+      background: rgba(255, 255, 255, 0.02);
+      transition: all 0.3s ease;
+    }
+    
+    .achievement:hover {
+      background: rgba(255, 255, 255, 0.05);
+      transform: scale(1.02);
+    }
+    
+    .achievement-icon {
+      font-size: 1.5rem;
+      animation: achievementGlow 2s ease-in-out infinite;
+    }
+    
+    @keyframes achievementGlow {
+      0%, 100% { filter: drop-shadow(0 0 5px rgba(251, 191, 36, 0.5)); }
+      50% { filter: drop-shadow(0 0 15px rgba(251, 191, 36, 0.8)); }
+    }
+    
+    .achievement-info h4 {
+      margin: 0;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+    
+    .achievement-info p {
+      margin: 0;
+      font-size: 0.7rem;
+      color: var(--text-muted);
+    }
+    
+    /* Main content */
+    .main {
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+    }
+    
+    /* Stats grid */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1rem;
+    }
+    
+    @media (max-width: 768px) {
+      .stats-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    
+    @media (max-width: 480px) {
+      .stats-grid { grid-template-columns: 1fr; }
+    }
+    
+    /* Stat card */
+    .stat-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 1.5rem;
+      position: relative;
+      overflow: hidden;
+      transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+      cursor: pointer;
+    }
+    
+    .stat-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: linear-gradient(90deg, var(--primary), var(--secondary));
+      opacity: 0;
+      transition: opacity 0.3s ease;
+    }
+    
+    .stat-card:hover {
+      transform: translateY(-8px) scale(1.02);
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+      border-color: rgba(168, 85, 247, 0.3);
+    }
+    
+    .stat-card:hover::before {
+      opacity: 1;
+    }
+    
+    .stat-card:nth-child(1) { animation-delay: 0s; }
+    .stat-card:nth-child(2) { animation-delay: 0.1s; }
+    .stat-card:nth-child(3) { animation-delay: 0.2s; }
+    .stat-card:nth-child(4) { animation-delay: 0.3s; }
+    .stat-card:nth-child(5) { animation-delay: 0.4s; }
+    .stat-card:nth-child(6) { animation-delay: 0.5s; }
+    
+    .stat-card.loaded {
+      animation: cardSlideIn 0.6s ease-out forwards;
+    }
+    
+    @keyframes cardSlideIn {
+      from {
+        opacity: 0;
+        transform: translateY(20px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    
+    .stat-icon {
+      font-size: 2rem;
+      margin-bottom: 0.75rem;
+    }
+    
+    .stat-value {
+      font-size: 2.5rem;
+      font-weight: 700;
+      font-family: 'JetBrains Mono', monospace;
+      background: linear-gradient(135deg, var(--text), var(--secondary));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    
+    .stat-label {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      margin-top: 0.25rem;
+    }
+    
+    .stat-trend {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      font-size: 0.75rem;
+      margin-top: 0.5rem;
+      padding: 0.25rem 0.5rem;
+      border-radius: 999px;
+    }
+    
+    .stat-trend.up {
+      background: rgba(52, 211, 153, 0.15);
+      color: var(--success);
+    }
+    
+    .stat-trend.down {
+      background: rgba(248, 113, 113, 0.15);
+      color: var(--danger);
+    }
+    
+    /* Sections */
+    .section {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 1.5rem;
+    }
+    
+    .section-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1.25rem;
+    }
+    
+    .section-title {
+      font-size: 1.1rem;
+      font-weight: 600;
+    }
+    
+    /* User list */
+    .users-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+    
+    .user-item {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      padding: 0.875rem 1rem;
+      background: rgba(255, 255, 255, 0.02);
+      border-radius: 10px;
+      transition: all 0.3s ease;
+      cursor: pointer;
+    }
+    
+    .user-item:hover {
+      background: linear-gradient(135deg, rgba(168, 85, 247, 0.1), rgba(34, 211, 238, 0.05));
+      transform: translateX(4px);
+    }
+    
+    .user-avatar {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 600;
+      font-size: 1rem;
+    }
+    
+    .user-avatar.active {
+      animation: avatarPulse 2s ease-in-out infinite;
+    }
+    
+    @keyframes avatarPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.4); }
+      50% { box-shadow: 0 0 0 8px rgba(52, 211, 153, 0); }
+    }
+    
+    .user-info {
+      flex: 1;
+    }
+    
+    .user-name {
+      font-weight: 600;
+      font-size: 0.9rem;
+    }
+    
+    .user-email {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+    
+    .user-status {
+      padding: 0.25rem 0.75rem;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      font-weight: 600;
+    }
+    
+    .user-status.online {
+      background: rgba(52, 211, 153, 0.15);
+      color: var(--success);
+    }
+    
+    .user-status.offline {
+      background: rgba(156, 163, 175, 0.15);
+      color: var(--text-muted);
+    }
+    
+    /* Action buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      padding: 0.625rem 1.25rem;
+      border-radius: 10px;
+      border: none;
+      cursor: pointer;
+      font-size: 0.85rem;
+      font-weight: 600;
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    
+    .btn-primary {
+      background: linear-gradient(135deg, var(--primary), var(--secondary));
+      color: white;
+    }
+    
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 30px rgba(168, 85, 247, 0.3);
+    }
+    
+    .btn-ghost {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    
+    .btn-ghost:hover {
+      background: rgba(255, 255, 255, 0.05);
+    }
+    
+    /* Loading animation */
+    .loading {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem;
+    }
+    
+    .spinner {
+      width: 40px;
+      height: 40px;
+      border: 3px solid var(--border);
+      border-top-color: var(--primary);
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+    }
+    
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    
+    /* Confetti */
+    .confetti-container {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 1000;
+    }
+    
+    .confetti {
+      position: absolute;
+      width: 10px;
+      height: 10px;
+      animation: confettiFall 3s linear forwards;
+    }
+    
+    @keyframes confettiFall {
+      to {
+        transform: translateY(100vh) rotate(720deg);
+        opacity: 0;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-animated"></div>
+  <div class="particles" id="particles"></div>
+  
+  <header>
+    <div class="logo">
+      <div class="logo-icon">🛡️</div>
+      <div>
+        <h1>CTF Admin</h1>
+        <span>Панель управления</span>
+      </div>
+    </div>
+    
+    <div class="xp-container">
+      <div class="xp-badge">
+        <span class="xp-icon">⚡</span>
+        <div class="xp-info">
+          <span class="xp-label">Уровень</span>
+          <span class="xp-level" id="adminLevel">1</span>
+        </div>
+      </div>
+      <div class="xp-badge">
+        <span class="xp-icon">💎</span>
+        <div class="xp-info">
+          <span class="xp-label">Очки</span>
+          <span class="xp-level" id="adminPoints">0</span>
+        </div>
+      </div>
+      <button class="btn btn-ghost" id="logoutBtn">Выйти</button>
+    </div>
+  </header>
+  
+  <div class="container">
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <span class="sidebar-title">Меню</span>
+      </div>
+      
+      <nav>
+        <a class="nav-item active" data-page="dashboard">
+          <span class="nav-icon">📊</span>
+          <span class="nav-text">Dashboard</span>
+          <span class="nav-badge">12</span>
+        </a>
+        <a class="nav-item" data-page="users">
+          <span class="nav-icon">👥</span>
+          <span class="nav-text">Пользователи</span>
+        </a>
+        <a class="nav-item" data-page="challenges">
+          <span class="nav-icon">🏆</span>
+          <span class="nav-text">Задания</span>
+        </a>
+        <a class="nav-item" data-page="teams">
+          <span class="nav-icon">⚔️</span>
+          <span class="nav-text">Команды</span>
+        </a>
+        <a class="nav-item" data-page="submissions">
+          <span class="nav-icon">📝</span>
+          <span class="nav-text"> submissions</span>
+        </a>
+        <a class="nav-item" data-page="events">
+          <span class="nav-icon">🎉</span>
+          <span class="nav-text">События</span>
+        </a>
+        <a class="nav-item" data-page="settings">
+          <span class="nav-icon">⚙️</span>
+          <span class="nav-text">Настройки</span>
+        </a>
+      </nav>
+      
+      <div class="achievements">
+        <div class="achievements-title">🏆 Достижения</div>
+        
+        <div class="achievement">
+          <span class="achievement-icon">🔥</span>
+          <div class="achievement-info">
+            <h4>First Blood</h4>
+            <p>Первый solves</p>
+          </div>
+        </div>
+        
+        <div class="achievement">
+          <span class="achievement-icon">⚡</span>
+          <div class="achievement-info">
+            <h4>Speed Demon</h4>
+            <p>10 solves за час</p>
+          </div>
+        </div>
+        
+        <div class="achievement">
+          <span class="achievement-icon">🏅</span>
+          <div class="achievement-info">
+            <h4>Top Admin</h4>
+            <p>№1 в таблице</p>
+          </div>
+        </div>
+      </div>
+    </aside>
+    
+    <main class="main">
+      <div class="stats-grid" id="statsGrid">
+        <div class="stat-card">
+          <div class="stat-icon">👥</div>
+          <div class="stat-value" id="usersCount">0</div>
+          <div class="stat-label">Пользователей</div>
+          <div class="stat-trend up">↑ 12%</div>
+        </div>
+        
+        <div class="stat-card">
+          <div class="stat-icon">🏆</div>
+          <div class="stat-value" id="challengesCount">0</div>
+          <div class="stat-label">Заданий</div>
+          <div class="stat-trend up">↑ 5%</div>
+        </div>
+        
+        <div class="stat-card">
+          <div class="stat-icon">✅</div>
+          <div class="stat-value" id="solvedCount">0</div>
+          <div class="stat-label">Решений</div>
+          <div class="stat-trend up">↑ 18%</div>
+        </div>
+        
+        <div class="stat-card">
+          <div class="stat-icon">⚔️</div>
+          <div class="stat-value" id="teamsCount">0</div>
+          <div class="stat-label">Команд</div>
+        </div>
+        
+        <div class="stat-card">
+          <div class="stat-icon">📝</div>
+          <div class="stat-value" id="submissionsCount">0</div>
+          <div class="stat-label"> submissions</div>
+        </div>
+        
+        <div class="stat-card">
+          <div class="stat-icon">🎉</div>
+          <div class="stat-value" id="eventsCount">0</div>
+          <div class="stat-label">Активных событий</div>
+        </div>
+      </div>
+      
+      <div class="section">
+        <div class="section-header">
+          <h2 class="section-title">📋 Недавние пользователи</h2>
+          <button class="btn btn-ghost">Смотреть все</button>
+        </div>
+        
+        <div class="users-list" id="usersList">
+          <div class="loading">
+            <div class="spinner"></div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+  
+  <div class="confetti-container" id="confettiContainer"></div>
+  
+  <script src="./dashboard.js"></script>
+  <script>
+    // Generate particles
+    function createParticles() {
+      const container = document.getElementById('particles');
+      const colors = ['#a855f7', '#22d3ee', '#f472b6', '#34d399', '#fbbf24'];
+      
+      for (let i = 0; i < 30; i++) {
+        const particle = document.createElement('div');
+        particle.className = 'particle';
+        particle.style.left = Math.random() * 100 + '%';
+        particle.style.background = colors[Math.floor(Math.random() * colors.length)];
+        particle.style.animationDelay = Math.random() * 15 + 's';
+        particle.style.animationDuration = (15 + Math.random() * 10) + 's';
+        container.appendChild(particle);
+      }
+    }
+    
+    // Animate stat cards on load
+    function animateStats() {
+      const cards = document.querySelectorAll('.stat-card');
+      cards.forEach((card, index) => {
+        setTimeout(() => {
+          card.classList.add('loaded');
+        }, index * 150);
+      });
+    }
+    
+    // Create confetti celebration
+    function createConfetti() {
+      const container = document.getElementById('confettiContainer');
+      const colors = ['#a855f7', '#22d3ee', '#f472b6', '#34d399', '#fbbf24', '#f87171'];
+      
+      for (let i = 0; i < 50; i++) {
+        const confetti = document.createElement('div');
+        confetti.className = 'confetti';
+        confetti.style.left = Math.random() * 100 + '%';
+        confetti.style.background = colors[Math.floor(Math.random() * colors.length)];
+        confetti.style.animationDelay = Math.random() * 2 + 's';
+        confetti.style.transform = `rotate(${Math.random() * 360}deg)`;
+        container.appendChild(confetti);
+      }
+      
+      setTimeout(() => {
+        container.innerHTML = '';
+      }, 5000);
+    }
+    
+    // Nav item click
+    document.querySelectorAll('.nav-item').forEach(item => {
+      item.addEventListener('click', function(e) {
+        e.preventDefault();
+        document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
+        this.classList.add('active');
+        
+        // Demo: trigger confetti on challenges click
+        if (this.dataset.page === 'challenges') {
+          createConfetti();
+        }
+      });
+    });
+    
+    // Initialize
+    createParticles();
+    animateStats();
+  </script>
+</body>
+</html>

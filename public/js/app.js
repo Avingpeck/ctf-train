@@ -1,146 +1,196 @@
-// Главный файл приложения
-async function renderApp() {
-    if (!currentUser) {
-        renderAuth();
-    } else if (currentUser.isAdmin) {
-        await renderAdminPanel();
-    } else {
-        await renderUserPanel();
-    }
-}
+// Главный модуль приложения
+import { CONFIG, API_URL } from './lib/config.js';
+import Api from './lib/api.js';
+import I18N from './lib/i18n.js';
+import Store from './lib/store.js';
+import Utils from './lib/utils.js';
 
-async function renderUserPanel() {
-    await loadChallenges();
-    const stats = await getUserStats();
-    const solvedIds = stats.history.map(h => h.challenge_id);
-    localStorage.setItem('solvedIds', JSON.stringify(solvedIds));
-    
-    const totalPoints = stats.stats.total_points;
-    const solvedCount = stats.stats.solved_count;
-    const totalChallenges = challenges.length;
-    const accuracy = totalChallenges > 0 ? ((solvedCount / totalChallenges) * 100).toFixed(1) : 0;
-
-    const app = document.getElementById('app');
-    app.innerHTML = `
-        <div class="navbar">
-            <div class="logo">🛡️ CTF Arena</div>
-            <div class="nav-links">
-                <span class="nav-link" onclick="renderUserPanel()">🏠 Задания</span>
-                <span class="nav-link" onclick="showLeaderboard()">📊 Рейтинг</span>
-                <span class="nav-link" onclick="showProfile()">👤 ${escapeHtml(currentUser.email)}</span>
-                <button class="btn-outline btn" onclick="logout()">Выйти</button>
-            </div>
-        </div>
-        <div class="container">
-            <div id="userContent">
-                <div class="stats-grid">
-                    <div class="stat-card">🎯 Решено: ${solvedCount}/${totalChallenges}</div>
-                    <div class="stat-card">⭐ Очки: ${totalPoints}</div>
-                    <div class="stat-card">📊 Точность: ${accuracy}%</div>
-                </div>
-                <div class="filters">
-                    ${categories.map(cat => `<button class="filter-btn" onclick="filterChallenges(${cat.id}, '${cat.name}')">${cat.name}</button>`).join('')}
-                    <button class="filter-btn" onclick="filterChallenges('all', 'all')">Все</button>
-                </div>
-                <div id="challengesList">
-                    ${renderChallengesList(solvedIds)}
-                </div>
-            </div>
-        </div>
-    `;
-}
-
-// app.js - исправленная функция renderAuth с полем username
-function renderAuth() {
-    const app = document.getElementById('app');
-    app.innerHTML = `
-        <div class="navbar">
-            <div class="logo">🛡️ CTF Arena</div>
-            <div class="nav-links">
-                <span class="nav-link">Главная</span>
-            </div>
-        </div>
-        <div class="container">
-            <div style="max-width: 400px; margin: 3rem auto;">
-                <div class="admin-panel" style="text-align: center;">
-                    <h2>🔐 Вход в CTF Arena</h2>
-                    <div style="margin: 1rem 0;">
-                        <input type="email" id="loginEmail" placeholder="Email" 
-                               style="width:100%; padding:0.75rem; margin:0.5rem 0; 
-                                      background:#0a0e27; border:1px solid #2a2f4a; 
-                                      border-radius:8px; color:white;">
-                        <input type="password" id="loginPassword" placeholder="Пароль" 
-                               style="width:100%; padding:0.75rem; margin:0.5rem 0; 
-                                      background:#0a0e27; border:1px solid #2a2f4a; 
-                                      border-radius:8px; color:white;">
-                        <button class="btn" 
-                                onclick="login(document.getElementById('loginEmail').value, 
-                                              document.getElementById('loginPassword').value)">
-                            Войти
-                        </button>
-                    </div>
-                    
-                    <hr style="margin:1rem 0; border-color:#2a2f4a;">
-                    
-                    <h3>📝 Регистрация</h3>
-                    <div>
-                        <input type="text" id="regUsername" placeholder="Никнейм (username)" 
-                               style="width:100%; padding:0.75rem; margin:0.5rem 0; 
-                                      background:#0a0e27; border:1px solid #2a2f4a; 
-                                      border-radius:8px; color:white;">
-                        <input type="email" id="regEmail" placeholder="Email" 
-                               style="width:100%; padding:0.75rem; margin:0.5rem 0; 
-                                      background:#0a0e27; border:1px solid #2a2f4a; 
-                                      border-radius:8px; color:white;">
-                        <input type="password" id="regPassword" placeholder="Пароль" 
-                               style="width:100%; padding:0.75rem; margin:0.5rem 0; 
-                                      background:#0a0e27; border:1px solid #2a2f4a; 
-                                      border-radius:8px; color:white;">
-                        <button class="btn" 
-                                onclick="register(
-                                    document.getElementById('regEmail').value, 
-                                    document.getElementById('regPassword').value,
-                                    document.getElementById('regUsername').value
-                                )">
-                            Зарегистрироваться
-                        </button>
-                    </div>
-                    <p style="margin-top:1rem; font-size:0.8rem; color:#888;">
-                        👑 Админ: admin@ctf.com / admin123
-                    </p>
-                </div>
-            </div>
-        </div>
-    `;
-}
+// Глобальные ссылки для обратной совместимости
+window.CONFIG = CONFIG;
+window.API_URL = API_URL;
+window.STATE = Store.state;
 
 // Инициализация приложения
-if (token) {
-    fetch(`${CONFIG.API_URL}/user/stats`, {
-        headers: { 'Authorization': token }
-    }).then(res => {
-        if (res.ok) {
-            return res.json().then(() => {
-                currentUser = JSON.parse(localStorage.getItem(CONFIG.STORAGE_KEYS.USER));
-                renderApp();
-            });
-        } else {
-            localStorage.removeItem(CONFIG.STORAGE_KEYS.TOKEN);
-            localStorage.removeItem(CONFIG.STORAGE_KEYS.USER);
-            renderApp();
-        }
-    }).catch(() => {
-        renderApp();
-    });
-} else {
-    renderApp();
+async function init() {
+  // Инициализация API
+  Api.init();
+
+  // Установка темы
+  const theme = Store.get('theme') || 'dark';
+  document.body.setAttribute('data-theme', theme);
+
+  // Загрузка представления
+  const app = document.getElementById('app');
+  if (!app) {
+    console.error('App container not found');
+    return;
+  }
+
+  window.app = app;
+
+  // Проверка авторизации
+  if (Store.isAuthenticated()) {
+    try {
+      const user = await Api.getMe();
+      Store.setUser(user);
+      renderPage(user);
+    } catch (error) {
+      console.error('Auth check failed:', error);
+      showAuthPage();
+    }
+  } else {
+    showAuthPage();
+  }
 }
 
-// Экспорт глобальных функций
-window.register = register;
-window.login = login;
-window.logout = logout;
-window.renderUserPanel = renderUserPanel;
-window.renderAdminPanel = renderAdminPanel;
-window.deleteChallenge = deleteChallenge;
-window.submitFlag = submitFlag;
+// Рендер страницы
+async function renderPage(user) {
+  const pages = {
+    dashboard: () => import('./views/dashboard.js').then(m => m.default(user)),
+    tasks: () => import('./views/tasks.js').then(m => m.default(user)),
+    courses: () => import('./views/courses.js').then(m => m.default(user)),
+    championships: () => import('./views/championships.js').then(m => m.default(user)),
+    achievements: () => import('./views/achievements.js').then(m => m.default(user)),
+    support: () => import('./views/support.js').then(m => m.default(user)),
+    leaderboard: () => import('./views/leaderboard.js').then(m => m.default(user)),
+    profile: () => import('./views/profile.js').then(m => m.default(user)),
+    admin: () => import('./views/admin.js').then(m => m.default(user))
+  };
+
+  const page = Store.get('page') || 'dashboard';
+  const renderFn = pages[page];
+
+  if (renderFn) {
+    const content = await renderFn();
+    window.app.innerHTML = content;
+    attachPageEvents();
+  }
+}
+
+// Страница авторизации
+function showAuthPage() {
+  import('./views/auth.js').then(m => {
+    window.app.innerHTML = m.default();
+    attachAuthEvents();
+  });
+}
+
+// Привязка событий страницы
+function attachPageEvents() {
+  // Навигация
+  document.querySelectorAll('[data-page]').forEach(btn => {
+    btn.onclick = () => {
+      Store.set('page', btn.dataset.page);
+      render();
+    };
+  });
+
+  // Смена языка
+  const langSelect = document.getElementById('languageSelectApp');
+  if (langSelect) {
+    langSelect.onchange = () => {
+      I18N.setLanguage(langSelect.value);
+      Store.setLanguage(langSelect.value);
+      render();
+    };
+  }
+
+  // Смена темы
+  const themeBtn = document.getElementById('toggleTheme');
+  if (themeBtn) {
+    themeBtn.onclick = () => {
+      const newTheme = Store.get('theme') === 'dark' ? 'light' : 'dark';
+      Store.setTheme(newTheme);
+      render();
+    };
+  }
+
+  // Logout
+  const logoutBtn = document.getElementById('logoutBtn');
+  if (logoutBtn) {
+    logoutBtn.onclick = () => {
+      Api.logout();
+      Store.clear();
+      showAuthPage();
+    };
+  }
+}
+
+// Привязка событий авторизации
+function attachAuthEvents() {
+  const langSelect = document.getElementById('languageSelectAuth');
+  if (langSelect) {
+    langSelect.value = I18N.getLanguage();
+    langSelect.onchange = () => {
+      I18N.setLanguage(langSelect.value);
+    };
+  }
+
+  // Login form
+  const loginForm = document.getElementById('loginForm');
+  if (loginForm) {
+    loginForm.onsubmit = async (e) => {
+      e.preventDefault();
+      const form = new FormData(e.target);
+      try {
+        const data = await Api.login(form.get('email'), form.get('password'));
+        Store.setToken(data.token);
+        const user = await Api.getMe();
+        Store.setUser(user);
+        renderPage(user);
+      } catch (error) {
+        alert(error.message);
+      }
+    };
+  }
+
+  // Register form
+  const regForm = document.getElementById('regForm');
+  if (regForm) {
+    regForm.onsubmit = async (e) => {
+      e.preventDefault();
+      const form = new FormData(e.target);
+      try {
+        const data = await Api.register(
+          form.get('username'),
+          form.get('email'),
+          form.get('password')
+        );
+        Store.setToken(data.token);
+        const user = await Api.getMe();
+        Store.setUser(user);
+        renderPage(user);
+      } catch (error) {
+        alert(error.message);
+      }
+    };
+  }
+}
+
+// Главная функция рендера
+window.render = async function() {
+  if (!Store.isAuthenticated()) {
+    showAuthPage();
+    return;
+  }
+
+  try {
+    const user = await Api.getMe();
+    Store.setUser(user);
+    await renderPage(user);
+  } catch (error) {
+    console.error('Render error:', error);
+    Api.logout();
+    Store.clear();
+    showAuthPage();
+  }
+};
+
+// Экспорт
+window.App = {
+  init,
+  render,
+  showAuthPage
+};
+
+export default { init, render };

@@ -1,23 +1,33 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>CTF Arena - Платформа для кибербезопасности</title>
-    <link rel="stylesheet" href="css/styles.css">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HackerLab CTF Platform</title>
+  <link rel="stylesheet" href="/css/styles.css" />
 </head>
-<body>
-    <div id="app"></div>
-
-    <script src="js/config.js"></script>
-    <script src="js/utils.js"></script>
-    <script src="js/api.js"></script>
-    <script src="js/auth.js"></script>
-    <script src="js/components/challenges.js"></script>
-    <script src="js/components/leaderboard.js"></script>
-    <script src="js/components/profile.js"></script>
-    <script src="js/components/admin.js"></script>
-    <script src="js/modals.js"></script>
-    <script src="js/app.js"></script>
+<body data-theme="dark">
+  <div class="bg-glow"></div>
+  <div class="particles" id="particles"></div>
+  <div id="app"></div>
+  <script src="/js/core.js"></script>
+  <script src="/js/views.js"></script>
+  <script src="/js/main.js"></script>
+  <script>
+    (function() {
+      const container = document.getElementById('particles');
+      if (!container) return;
+      const colors = ['#5d8bff', '#3dd39f', '#ff5f7e', '#a855f7', '#22d3ee'];
+      for (let i = 0; i < 30; i++) {
+        const particle = document.createElement('div');
+        particle.className = 'particle';
+        particle.style.left = Math.random() * 100 + '%';
+        particle.style.background = colors[Math.floor(Math.random() * colors.length)];
+        particle.style.animationDelay = Math.random() * 30 + 's';
+        particle.style.animationDuration = (15 + Math.random() * 20) + 's';
+        container.appendChild(particle);
+      }
+    })();
+  </script>
 </body>
 </html>
